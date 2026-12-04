@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LJ · Simulador láser</title>
+<meta name="description" content="Visualizador 3D de láser DMX conectado a PRO DMX, Art-Net o sACN.">
+<style>
+:root{--bg:#0a0b0d;--panel:#131519;--panel2:#1a1d22;--line:#262a31;--fg:#eceef1;--muted:#979aa2;--acc:#3ddc84;--ok:#3ddc84;--warn:#f0a020;--bad:#ef5350}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,Segoe UI,sans-serif}
+#app{display:grid;grid-template-columns:330px 1fr;grid-template-rows:52px 1fr;height:100%}
+.top{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 14px;background:#0f1114;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.01em;white-space:nowrap}
+.brand i{width:26px;height:26px;border-radius:7px;background:conic-gradient(from 200deg,#3ddc84,#2fa7ff,#c05bff,#3ddc84);box-shadow:0 0 14px #3ddc8466}
+.brand small{color:var(--muted);font-weight:400}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13px;cursor:pointer;color:var(--fg);white-space:nowrap}
+.pill b{width:9px;height:9px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px currentColor;color:var(--bad)}
+.pill.ok b{background:var(--ok);color:var(--ok)}.pill.warn b{background:var(--warn);color:var(--warn)}
+.spacer{flex:1}
+.seg3{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg3 button{border:0;border-radius:0;background:var(--panel);padding:6px 12px;font-size:13px;color:var(--muted)}
+.seg3 button+button{border-left:1px solid var(--line)}
+.seg3 button[aria-pressed=true]{background:#1f2a23;color:var(--acc)}
+details.sec{background:var(--panel2);border:1px solid var(--line);border-radius:9px}
+details.sec>summary{list-style:none;cursor:pointer;padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:"▸";transition:transform .15s}details.sec[open]>summary::after{transform:rotate(90deg)}
+details.sec>.in{padding:0 12px 12px}
+#guide{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:20}
+#guide.on{display:grid}
+#guide .card{width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 20px 60px #000c}
+#guide h3{margin:0 0 4px;font-size:18px}
+.stp{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.stp:first-of-type{border-top:0}
+.stp .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--panel2);border:1px solid var(--line)}
+.stp.ok .n{background:var(--ok);color:#06210f;border-color:var(--ok)}.stp.ok .n::after{content:"✓"}.stp.ok .n span{display:none}
+.stp.cur .n{border-color:var(--warn);color:var(--warn)}
+.stp b{display:block;margin-bottom:2px}.stp p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.stp code{background:#0b0c0e;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px;color:var(--fg)}
+.stp a{color:#7cc4ff}
+.gfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+h1{font-size:16px;margin:0}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}
+label.r{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;color:var(--muted);font-size:13px}
+input[type=number],select{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font:inherit;font-size:13px}
+input[type=number]{width:72px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+button{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font:inherit;cursor:pointer}
+button.pri{background:var(--acc);color:#05200f;border-color:var(--acc);font-weight:600}
+.seg{display:flex;gap:6px}.seg button{flex:1}.seg button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.drop{border:1px dashed var(--line);border-radius:8px;padding:14px;text-align:center;color:var(--muted);cursor:pointer}
+.drop.on{border-color:var(--acc);color:var(--acc)}
+.ch{display:grid;grid-template-columns:1fr 54px;gap:2px 8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.ch:first-child{border-top:0}
+.ch .nm{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .nm b{color:var(--muted);font-weight:500;margin-right:4px}
+.ch input[type=number]{width:54px;padding:3px 5px}
+.ch input[type=range],.ch select{grid-column:1/-1}
+.ch select{width:100%;font-size:12px;padding:3px 5px}
+.muted{color:var(--muted);font-size:12.5px}
+.st{font-size:12.5px;padding:6px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--line)}
+.st.ok{border-color:#2e9e4f;color:#9fe3b4}.st.warn{border-color:#e08a00;color:#ffcf7a}
+main{position:relative;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+#stage{position:relative;flex:1;min-height:0}
+#deck{height:46vh;min-height:300px;flex:none;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;background:#101114;border-top:1px solid var(--line);padding:4px}
+#deck.min{height:28px}
+.dcol{flex:none;display:flex;flex-direction:column;background:#1a1c21;border:1px solid var(--line);border-radius:4px;min-width:74px}
+.dcol .hd{font-size:11px;padding:3px 6px;background:#24272d;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.dcol .hd b{color:var(--muted);font-weight:500;margin-right:3px}
+.dcol .bd{flex:1;display:flex;gap:4px;padding:4px;min-height:0}
+.dcol .pr{display:grid;gap:3px;align-content:start;overflow-y:auto;padding-right:2px}
+.dcol .pr button{padding:0;border-radius:50%;width:30px;height:30px;font-size:9.5px;line-height:1;background:#0d0e10;border:1px solid #33363d;color:#cfd1d6;overflow:hidden;display:grid;place-items:center}
+.dcol .pr.txt button{border-radius:5px;width:64px;height:24px;padding:0 3px;text-overflow:ellipsis;white-space:nowrap}
+.dcol .pr.pat{grid-template-rows:repeat(14,auto);grid-template-columns:none!important}
+.dcol .pr.pat button{width:46px;height:52px;border-radius:6px;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:2px 0 0;gap:1px}
+.dcol .pr.grp button{height:52px;justify-content:center;gap:4px}.dcol .pr.grp button b{font-size:15px}
+.dcol .pr.pat button canvas{width:34px;height:34px}
+.dcol .pr.pat button b{font-size:12px;color:#fff;line-height:1}
+.dcol .pr.pat button small{font-size:8.5px;color:var(--muted);line-height:1}
+.dcol .pr button.on{outline:2px solid var(--acc);outline-offset:1px}
+.dcol .fd{display:flex;flex-direction:column;align-items:center;gap:3px;width:42px}
+.dcol .fd input[type=range]{writing-mode:vertical-lr;direction:rtl;flex:1;width:22px;margin:0}
+.dcol .fd input[type=number]{width:42px;padding:2px;font-size:11px;text-align:center}
+.xy{width:170px;height:170px;background-color:#cfd2d6;background-image:repeating-linear-gradient(0deg,#0000 0 9px,#b3b6bb 9px 10px),repeating-linear-gradient(90deg,#0000 0 9px,#b3b6bb 9px 10px);position:relative;border-radius:3px;cursor:crosshair;touch-action:none;background-blend-mode:multiply}
+.xy::before,.xy::after{content:"";position:absolute;background:#555}.xy::before{left:50%;top:0;bottom:0;width:1px}.xy::after{top:50%;left:0;right:0;height:1px}
+.xy i{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #111;border-radius:50%}
+#deckbar{position:absolute;right:10px;bottom:8px;z-index:2}
+canvas{display:block}
+@media (max-width:800px){#app{grid-template-columns:1fr;grid-template-rows:auto 55vh 1fr}.top{flex-wrap:wrap;padding:8px}aside{order:3;border-right:0;border-top:1px solid var(--line)}main{order:2}}
+#hud{position:absolute;z-index:2;left:12px;top:10px;font-size:12px;color:var(--muted);pointer-events:none;text-shadow:0 1px 2px #000}
+#badge{position:absolute;z-index:2;right:12px;top:10px;font-size:12px;padding:5px 9px;border-radius:6px;background:#2a1d00cc;color:#ffcf7a;border:1px solid #e08a00;display:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="app">
+<header class="top">
+ <div class="brand"><i></i>LJ <small>· Simulador láser</small></div>
+ <button class="pill" id="pill" type="button" title="Ver la guía de conexión"><b></b><span>Buscando el puente…</span></button>
+ <div class="spacer"></div>
+ <div class="seg3" role="group" aria-label="Fuente de los valores">
+  <button id="srcAuto" aria-pressed="true" title="En vivo cuando llega señal; si no, los faders">Auto</button>
+  <button id="srcLive" aria-pressed="false" title="Solo la señal de PRO DMX / Art-Net">En vivo</button>
+  <button id="srcMan" aria-pressed="false" title="Solo los faders">Manual</button>
+ </div>
+ <button type="button" id="guideBtn">Conexión</button>
+</header>
+<aside>
+ <details class="sec" open><summary>Señal</summary><div class="in">
+  <div class="st" id="st">Usando los faders.</div>
+  <label class="r">Universo (1 = primero) <input type="number" id="uniV" min="1" max="32768" value="1"></label>
+  <input type="hidden" id="uni" value="0">
+ </div></details>
+
+ <details class="sec" open><summary>Patch</summary><div class="in">
+  <label class="r">Cabezas <input type="number" id="qty" min="1" max="12" value="1"></label>
+  <label class="r">Dirección de la primera <input type="number" id="addr" min="1" max="512" value="1"></label>
+  <div class="muted" id="patchinfo"></div>
+  <label class="r">Separación (m) <input type="number" id="gap" min="0.3" max="5" step="0.1" value="1.2"></label>
+ </div></details>
+
+ <details class="sec"><summary>Perfil</summary><div class="in">
+  <label class="drop" id="drop"><input type="file" id="file" accept=".cp1" hidden><span id="dropt">Arrastra aquí el .cp1 o haz clic</span></label>
+  <label class="r">Modo <select id="mode"></select></label>
+ </div></details>
+
+ <details class="sec"><summary>Escena</summary><div class="in">
+  <label class="r">Humo <input type="range" id="haze" min="0" max="100" value="55" style="width:150px"></label>
+  <label class="r">Brillo <input type="range" id="bloom" min="0" max="300" value="60" style="width:150px"></label>
+  <label class="r">Distancia a la pared (m) <input type="number" id="wall" min="3" max="40" value="14"></label>
+  <label class="r">Altura de las cabezas (m) <input type="number" id="hgt" min="0" max="8" step="0.1" value="1.2"></label>
+ </div></details>
+
+ <details class="sec"><summary>Canales <span id="chn"></span></summary><div class="in"><div id="chs" class="muted">Sin perfil cargado.</div></div></details>
+ <div class="muted">Las 128 figuras del láser no vienen en el perfil ni en el manual: aquí son aproximadas. El número y el valor DMX de cada figura sí coinciden con PRO DMX.</div>
+</aside>
+<main id="view"><div id="stage"><div id="hud"></div><div id="badge"></div><button id="deckbar" type="button">Ocultar panel</button></div><div id="deck" aria-label="Panel de canales"></div></main>
+</div>
+
+<div id="guide" role="dialog" aria-modal="true" aria-labelledby="gt"><div class="card">
+ <h3 id="gt">Conectar con PRO DMX</h3>
+ <div class="muted">Se marca solo cuando cada paso está listo.</div>
+ <div class="stp" id="g1"><div class="n"><span>1</span></div><div><b>Inicia el puente en esta PC</b>
+  <p>Doble clic en <code>Iniciar puente.bat</code>. Si no lo tienes, <a id="zip" href="#" target="_blank" rel="noopener">descarga el ZIP</a>, descomprímelo y ábrelo. Necesita Node.js.</p>
+  <p id="g1x"></p></div></div>
+ <div class="stp" id="g2"><div class="n"><span>2</span></div><div><b>Abre el visor 3D en PRO DMX</b>
+  <p>Una vez basta. El puente cierra ese visor y toma su lugar. También acepta Art-Net y sACN.</p><p id="g2x"></p></div></div>
+ <div class="stp" id="g3"><div class="n"><span>3</span></div><div><b>Revisa el patch</b>
+  <p id="g3x">Pon cuántas cabezas hay y la dirección de la primera, igual que en PRO DMX.</p></div></div>
+ <div class="gfoot"><label class="muted"><input type="checkbox" id="gauto" checked> Mostrar al abrir si no hay conexión</label><button class="pri" id="gclose" type="button">Listo</button></div>
+</div></div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const $ = s => document.querySelector(s);
+
+/* ================= PERFIL ================= */
+let PROF = null, MODE = 0, VALS = new Uint8Array(512), LIVE = null, SRC = localStorage.getItem("sim-src") || "auto", LIVE_ON = false;
+
+async function readCp1(buf) {
+  const b = new Uint8Array(buf); let off = -1;
+  for (let i = 0; i < 32; i++) if (b[i] === 0x78 && [0x01, 0x5e, 0x9c, 0xda].includes(b[i + 1])) { off = i; break; }
+  let txt;
+  if (off < 0) txt = new TextDecoder().decode(b);              // por si ya es XML plano
+  else {
+    const ds = new Blob([b.slice(off)]).stream().pipeThrough(new DecompressionStream("deflate"));
+    txt = await new Response(ds).text();
+  }
+  return { prof: parseXml(txt), txt };
+}
+function parseXml(txt) {
+  const d = new DOMParser().parseFromString(txt, "text/xml");
+  if (d.querySelector("parsererror") || !d.querySelector("LPMode")) throw new Error("No parece un perfil .cp1");
+  const P = d.querySelector("LPProperties"), at = (e, k, def = "") => e.getAttribute(k) ?? def;
+  const prof = {
+    name: (at(P, "LPFixtPath") || "Perfil").split("/").pop().replace(/\.cp1$/i, ""),
+    panRange: +at(P, "LPAmpliPan", 540) || 540, tiltRange: +at(P, "LPAmpliTilt", 270) || 270,
+    beamColor: +at(P, "LPBeamClr", 16777215), opening: +at(P, "LPBeamOpening", 16),
+    modes: [...d.querySelectorAll("LPMode")].map(m => [...m.children].filter(c => c.tagName === "LPChannel").map((c, i) => ({
+      i, name: at(c, "LPChannelName", "Canal " + (i + 1)), type: +at(c, "LPChannelType", 0),
+      msb: at(c, "LPChannelMSB") === "1", lsb: at(c, "LPChannelLSB") === "1", pair: +at(c, "LPChannel16BitsIndex", -1),
+      presets: [...c.querySelectorAll("LPPreset")].map(p => ({
+        name: at(p, "LPPresetName"), a: +at(p, "LPPresetDmxStart", 0), b: +at(p, "LPPresetDmxEnd", 255),
+        def: +at(p, "LPPresetDmxDefault", 0), type: +at(p, "LPPresetType", 0),
+        color: p.hasAttribute("LPPresetColor") ? +at(p, "LPPresetColor") : null
+      }))
+    })))
+  };
+  prof.modes = prof.modes.filter(m => m.length);
+  return prof;
+}
+
+/* Asigna a cada canal un papel según tipo y nombre */
+function roles(chs) {
+  const R = {}, put = (k, i) => { if (R[k] === undefined) R[k] = i; };
+  chs.forEach((c, i) => {
+    const n = c.name.toLowerCase().replace(/\s+/g, " ").trim();
+    if (c.type === 1) put(c.lsb ? "panF" : "pan", i);
+    else if (c.type === 2) put(c.lsb ? "tiltF" : "tilt", i);
+    else if (/halo|ring|aro/.test(n) && /dim/.test(n)) put("haloDim", i);
+    else if (/macro rgb|rgb macro/.test(n) && !/speed/.test(n)) put("haloMacro", i);
+    else if (/speed.*rgb|rgb.*speed/.test(n)) put("haloSpeed", i);
+    else if (/shutter rgb|strobe rgb|rgb (shutter|strobe)/.test(n)) put("haloShut", i);
+    else if (c.type === 7 || n === "dimmer" || n === "intensity") put("dim", i);
+    else if (c.type === 15 || /^(shutter|strobe)$/.test(n)) put("shut", i);
+    else if (c.type === 18 || /^(speed|p\/t speed|pt speed)$/.test(n)) put("ptSpeed", i);
+    else if (/pattern group|grupo/.test(n)) put("patGroup", i);
+    else if (/color wheel rot|color rot/.test(n)) put("colorRot", i);
+    else if (c.type === 5 || /^colou?r$/.test(n)) put("color", i);
+    else if (/^size|size pattern|tamaño/.test(n)) put("size", i);
+    else if (/^horizontal$/.test(n)) put("posH", i);
+    else if (/^vertical$/.test(n)) put("posV", i);
+    else if (/rotation z|rot z|^rotation$/.test(n)) put("rotZ", i);
+    else if (/pan pattern|rotation y|rot y/.test(n)) put("rotY", i);
+    else if (/tilt pattern|rotation x|rot x/.test(n)) put("rotX", i);
+    else if (/^h move|h move/.test(n)) put("moveH", i);
+    else if (/^v move|v move/.test(n)) put("moveV", i);
+    else if (c.type === 14 || /^zoom$/.test(n)) put("zoom", i);
+    else if (/pattern select|pattern$|patron|gobo/.test(n) || c.type === 12) put("pattern", i);
+    else if (/^draw/.test(n)) put("draw", i);
+    else if (/gradient/.test(n)) put("grad", i);
+    else if (/^wave/.test(n)) put("wave", i);
+    else if (/^red$|^r$/.test(n)) put("r", i);
+    else if (/^green$|^g$/.test(n)) put("g", i);
+    else if (/^blue$|^b$/.test(n)) put("b", i);
+    else if (/^white$|^w$/.test(n)) put("w", i);
+    else if (c.type === 33 || /^macro|^auto|program/.test(n)) put("macro", i);
+  });
+  return R;
+}
+
+/* ================= FIGURAS (aproximadas) ================= */
+const SHAPES = new Map();
+function shape(id) {
+  if (SHAPES.has(id)) return SHAPES.get(id);
+  const fam = id % 16, v = Math.floor(id / 16) % 8, P = [], TAU = Math.PI * 2;
+  const poly = (n, r = 1, rot = -Math.PI / 2) => { const a = []; for (let k = 0; k <= n; k++) a.push([r * Math.cos(rot + k * TAU / n), r * Math.sin(rot + k * TAU / n)]); return a; };
+  const curve = (f, n = 160) => { const a = []; for (let k = 0; k <= n; k++) a.push(f(k / n)); return a; };
+  switch (fam) {
+    case 0: for (let k = 0; k < 1 + (v % 3); k++) P.push(poly(64, 1 - k * 0.3)); break;
+    case 1: P.push(poly(3 + v)); break;
+    case 2: { const n = 4 + v, a = []; for (let k = 0; k <= n * 2; k++) { const r = k % 2 ? 0.42 : 1, t = -Math.PI / 2 + k * Math.PI / n; a.push([r * Math.cos(t), r * Math.sin(t)]); } P.push(a); break; }
+    case 3: { const n = v + 1; if (n === 1) P.push([[-1, 0], [1, 0]]); else for (let k = 0; k < n; k++) { const x = -1 + k * 2 / n; P.push([[x, 0], [x + 1.4 / n, 0]]); } break; }
+    case 4: { const n = 2 + (v % 4); for (let k = 0; k < n; k++) { const t = k * Math.PI / n; P.push([[-Math.cos(t), -Math.sin(t)], [Math.cos(t), Math.sin(t)]]); } break; }
+    case 5: { const k2 = 2 + v; P.push(curve(t => { const a = t * TAU * (k2 % 2 ? 1 : 2), r = Math.cos(k2 * a); return [r * Math.cos(a), r * Math.sin(a)]; }, 240)); break; }
+    case 6: { const a = 1 + (v % 3), b = 2 + (v >> 1); P.push(curve(t => [Math.sin(a * t * TAU + Math.PI / 2), Math.sin(b * t * TAU)], 240)); break; }
+    case 7: { const turns = 2 + v; P.push(curve(t => [t * Math.cos(t * TAU * turns), t * Math.sin(t * TAU * turns)], 240)); break; }
+    case 8: { const cyc = 1 + v; P.push(curve(t => [t * 2 - 1, 0.6 * Math.sin(t * TAU * cyc)])); break; }
+    case 9: { const n = 4 + v * 2; for (let k = 0; k < n; k++) { const t = k * TAU / n, x = Math.cos(t), y = Math.sin(t); P.push([[x, y], [x * 0.97, y * 0.97]]); } break; }
+    case 10: for (let k = 0; k < 2 + (v % 3); k++) P.push(poly(4, 1 - k * 0.28, Math.PI / 4)); break;
+    case 11: { const n = 3 + v, a = []; for (let k = 0; k <= n * 2; k++) a.push([-1 + k / n, k % 2 ? 0.5 : -0.5]); P.push(a); break; }
+    case 12: P.push(poly(64, 0.5).map(([x, y]) => [x - 0.5, y]), poly(64, 0.5).map(([x, y]) => [x + 0.5, y])); break;
+    case 13: for (let k = 0; k < 2 + (v % 3); k++) P.push(poly(3, 1 - k * 0.3)); break;
+    case 14: P.push(v % 2 ? curve(t => { const a = t * TAU; return [Math.sin(a) ** 3, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16]; }) : curve(t => { const a = t * TAU, d = 1 + Math.sin(a) ** 2; return [Math.cos(a) / d, Math.sin(a) * Math.cos(a) / d]; })); break;
+    case 15: { const n = 3 + v; for (let k = 0; k < n; k++) { const t = -Math.PI / 2 - 0.9 + k * 1.8 / (n - 1 || 1); P.push([[0, 0], [Math.cos(t), -Math.sin(t)]]); } break; }
+  }
+  // remuestrear para que todas tengan densidad parecida
+  const out = P.map(pl => { const r = [pl[0]]; for (let k = 1; k < pl.length; k++) { const [x0, y0] = pl[k - 1], [x1, y1] = pl[k], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.06)); for (let j = 1; j <= n; j++) r.push([x0 + (x1 - x0) * j / n, y0 + (y1 - y0) * j / n]); } return r; });
+  SHAPES.set(id, out); return out;
+}
+
+/* ================= COLOR ================= */
+const PAL = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [0, 1, 1], [1, 0, 1], [1, 1, 1]];
+const cref = c => [(c & 255) / 255, ((c >> 8) & 255) / 255, ((c >> 16) & 255) / 255];
+const hsv = (h, s = 1, v = 1) => { h = ((h % 1) + 1) % 1; const i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s); return [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6]; };
+function presetOf(ch, v) { return ch.presets.find(p => v >= p.a && v <= p.b); }
+function colorFor(ch, v) {
+  const p = presetOf(ch, v); if (!p) return [1, 1, 1];
+  if (p.color !== null && p.color !== undefined) return cref(p.color);
+  const idx = ch.presets.indexOf(p); return PAL[idx % PAL.length];
+}
+
+/* ================= ESCENA ================= */
+const view = $("#stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x030305);
+const cam = new THREE.PerspectiveCamera(55, 1, 0.05, 200); cam.position.set(2.5, 2.6, 6.5);
+const orbit = new OrbitControls(cam, renderer.domElement); orbit.target.set(0, 2.2, -8); orbit.enableDamping = true;
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 1.2, 0.45, 0.0); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+scene.add(new THREE.HemisphereLight(0x8090a0, 0x101010, 0.35));
+const room = new THREE.Group(); scene.add(room);
+const matRoom = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.95 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), matRoom); floor.rotation.x = -Math.PI / 2; room.add(floor);
+const wallM = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), matRoom); room.add(wallM);
+const grid = new THREE.GridHelper(60, 60, 0x1a1c22, 0x121318); grid.position.y = 0.001; room.add(grid);
+
+// Rayos y proyecciones: un solo buffer con mezcla aditiva
+const MAXV = 12 * 2 * 900 * 2;
+const lgeo = new THREE.BufferGeometry();
+const lpos = new Float32Array(MAXV * 3), lcol = new Float32Array(MAXV * 3);
+lgeo.setAttribute("position", new THREE.BufferAttribute(lpos, 3).setUsage(THREE.DynamicDrawUsage));
+lgeo.setAttribute("color", new THREE.BufferAttribute(lcol, 3).setUsage(THREE.DynamicDrawUsage));
+const lines = new THREE.LineSegments(lgeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+lines.frustumCulled = false; scene.add(lines);
+
+// Haz cónico para luminarias sin figuras
+const coneGeo = new THREE.CylinderGeometry(0.06, 1, 1, 40, 1, true); coneGeo.translate(0, -0.5, 0); coneGeo.rotateX(Math.PI / 2);
+
+const FX = [];
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.5, metalness: 0.4 });
+function makeFixture() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.34), bodyMat); base.position.y = 0.07; g.add(base);
+  const yoke = new THREE.Group(); yoke.position.y = 0.14; g.add(yoke);
+  for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.34, 0.12), bodyMat); arm.position.set(s * 0.18, 0.17, 0); yoke.add(arm); }
+  const head = new THREE.Group(); head.position.y = 0.26; yoke.add(head);
+  head.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.34), bodyMat));
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.035, 24), new THREE.MeshBasicMaterial({ color: 0 })); lens.position.z = -0.171; lens.rotation.y = Math.PI; head.add(lens);
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.012, 8, 48), new THREE.MeshBasicMaterial({ color: 0 })); halo.position.z = -0.172; head.add(halo);
+  const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  cone.position.z = -0.17; cone.visible = false; head.add(cone);
+  scene.add(g);
+  return { g, yoke, head, lens, halo, cone, pan: 0.5, tilt: 0.5, flash: 0 };
+}
+function layout() {
+  const n = +$("#qty").value || 1, gap = +$("#gap").value || 1.2, h = +$("#hgt").value || 0;
+  while (FX.length < n) FX.push(makeFixture());
+  while (FX.length > n) { const f = FX.pop(); scene.remove(f.g); }
+  FX.forEach((f, i) => f.g.position.set((i - (n - 1) / 2) * gap, h, 0));
+  const W = +$("#wall").value || 14; wallM.position.set(0, 8, -W);
+}
+
+/* ================= SIMULACIÓN ================= */
+const tmp = new THREE.Vector3(), dir = new THREE.Vector3(), org = new THREE.Vector3(), q = new THREE.Quaternion();
+function hit(o, d, W) {          // primera superficie: pared, piso o 30 m
+  let t = 30, s = false;
+  if (d.z < -1e-4) { const tw = (-W - o.z) / d.z; if (tw > 0 && tw < t) { t = tw; s = true; } }
+  if (d.y < -1e-4) { const tf = -o.y / d.y; if (tf > 0 && tf < t) { t = tf; s = true; } }
+  return [o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, s];
+}
+const cont = v => (v - 128) / 127;   // 128–255 = movimiento continuo (velocidad 0..1)
+
+function chVal(base, R, k, def = 0) { const i = R[k]; return i === undefined ? def : (LIVE ? (LIVE[base + i] || 0) : VALS[i]); }
+
+let nv = 0, T = 0;
+function pushSeg(ax, ay, az, bx, by, bz, ca, cb) {
+  if (nv + 2 > MAXV) return;
+  lpos.set([ax, ay, az, bx, by, bz], nv * 3); lcol.set([...ca, ...cb], nv * 3); nv += 2;
+}
+
+function step(dt) {
+  T += dt; nv = 0;
+  if (!PROF) { lgeo.setDrawRange(0, 0); return; }
+  const chs = PROF.modes[MODE], R = PROF.roles, haze = $("#haze").value / 100, W = +$("#wall").value || 14;
+  const uniBuf = LIVE_ON ? LIVE_U[+$("#uni").value || 0] : null;
+  const addr0 = (+$("#addr").value || 1) - 1, isLaser = R.pattern !== undefined;
+  let macroOn = false;
+
+  FX.forEach((f, fi) => {
+    const base = addr0 + fi * chs.length;
+    LIVE = LIVE_ON ? (uniBuf || new Uint8Array(512)) : null;
+    const V = (k, d) => chVal(base, R, k, d);
+    // pan / tilt con fino y suavizado por "Speed"
+    const p16 = (V("pan", 128) * 256 + V("panF", 0)) / 65535, t16 = (V("tilt", 128) * 256 + V("tiltF", 0)) / 65535;
+    const tau = 0.04 + V("ptSpeed", 0) / 255 * 1.6, k = 1 - Math.exp(-dt / tau);
+    f.pan += (p16 - f.pan) * k; f.tilt += (t16 - f.tilt) * k;
+    f.yoke.rotation.y = -(f.pan - 0.5) * PROF.panRange * Math.PI / 180;
+    f.head.rotation.x = (f.tilt - 0.5) * PROF.tiltRange * Math.PI / 180;
+    f.g.updateMatrixWorld(true);
+
+    // dimmer y estrobo
+    let dim = R.dim === undefined ? 1 : V("dim") / 255;
+    const sh = V("shut", 0);
+    if (R.shut !== undefined) {
+      const sp = presetOf(chs[R.shut], sh), ty = sp ? sp.type : 19;
+      if (ty === 20) dim = 0;
+      else if (ty === 21 || (sh > 0 && ty !== 19 && ty !== 22)) { const hz = 1 + (sh / 239) * 19; dim *= ((T * hz) % 1) < 0.3 ? 1 : 0; }
+      else if (ty === 22) { f.flash -= dt; if (f.flash < -0.25 + Math.random() * 0.1) f.flash = 0.06; dim *= f.flash > 0 ? 1 : 0; }
+    }
+    if (R.macro !== undefined && V("macro") > 26) macroOn = true;
+
+    // halo / aro LED
+    let hc = [0, 0, 0];
+    if (R.haloDim !== undefined) {
+      const hd = V("haloDim") / 255, m = V("haloMacro", 0), sp = V("haloSpeed", 0), hs = V("haloShut", 0);
+      const spd = sp >= 128 ? 0.1 + cont(sp) * 2 : 0.25;
+      hc = m < 8 ? [1, 1, 1] : hsv(Math.floor(m / 8) * 0.137 + T * spd);
+      let on = hd; if (hs > 0) on *= ((T * (1 + hs / 255 * 19)) % 1) < 0.3 ? 1 : 0;
+      hc = hc.map(x => x * on);
+    }
+    f.halo.material.color.setRGB(...hc);
+
+    // color base
+    let col = [1, 1, 1];
+    if (R.color !== undefined) col = colorFor(chs[R.color], V("color"));
+    else if (R.r !== undefined) col = [V("r") / 255, V("g") / 255, V("b") / 255].map((x, i) => Math.min(1, x + V("w", 0) / 255));
+    else col = cref(PROF.beamColor);
+    const crot = V("colorRot", 0);
+
+    if (!isLaser) {           // luminaria normal: cono
+      f.cone.visible = true; f.lens.material.color.setRGB(...col.map(x => x * dim));
+      const ang = (PROF.opening || 16) * Math.PI / 360, L = 12;
+      f.cone.scale.set(Math.tan(ang) * L, Math.tan(ang) * L, L);
+      f.cone.material.color.setRGB(...col); f.cone.material.opacity = dim * haze * 0.35;
+      return;
+    }
+    f.cone.visible = false;
+    f.lens.material.color.setRGB(...col.map(x => x * dim));
+    if (dim <= 0.001) return;
+
+    // figura y transformaciones
+    const id = (V("pattern") >> 1) % 128, grp = V("patGroup", 0) >> 4;
+    const pls = shape((id + grp * 8) % 128);
+    const size = R.size !== undefined ? 0.08 + V("size") / 255 * 0.92 : 0.6;
+    const zv = V("zoom", 0); let zs = 1;
+    if (R.zoom !== undefined) { if (zv < 128) zs = 0.35 + zv / 127 * 1.0; else if (zv < 160) zs = 0.35 + ((T * (0.3 + (zv - 128) / 32 * 2)) % 1) * 1.0; else if (zv < 192) zs = 1.35 - ((T * (0.3 + (zv - 160) / 32 * 2)) % 1) * 1.0; else { zs = 1; dim *= 0.5 + 0.5 * Math.sin(T * (2 + (zv - 192) / 63 * 12)); } }
+    const ang3 = (v, ph) => v < 128 ? v / 127 * Math.PI * 2 : ph;
+    const rz = V("rotZ", 0), ry = V("rotY", 0), rx = V("rotX", 0);
+    f.prz = (f.prz || 0) + (rz >= 128 ? cont(rz) * 4 * dt : 0); f.pry = (f.pry || 0) + (ry >= 128 ? cont(ry) * 4 * dt : 0); f.prx = (f.prx || 0) + (rx >= 128 ? cont(rx) * 4 * dt : 0);
+    const aZ = ang3(rz, f.prz), aY = ang3(ry, f.pry), aX = ang3(rx, f.prx);
+    const pos = (v, def = 128) => (v - 128) / 128;
+    const mh = V("moveH", 0), mv = V("moveV", 0);
+    const offX = (R.posH !== undefined ? pos(V("posH", 128)) : 0) + (mh >= 128 ? 0.8 * Math.sin(T * (0.5 + cont(mh) * 4)) : (mh - 64) / 64 * 0.8 * (mh > 0));
+    const offY = (R.posV !== undefined ? pos(V("posV", 128)) : 0) + (mv >= 128 ? 0.8 * Math.sin(T * (0.5 + cont(mv) * 4) + 1) : (mv - 64) / 64 * 0.8 * (mv > 0));
+    const wv = V("wave", 0), wAmp = wv ? 0.08 + (wv >> 4) / 15 * 0.3 : 0, wFreq = 2 + (wv & 15) * 0.6;
+    const dr = V("draw", 0); let frac = 1; if (dr > 0) frac = dr < 128 ? dr / 127 : ((T * (0.2 + (dr - 128) / 127 * 2)) % 1);
+    const gr = V("grad", 0);
+    const spread = 0.42;     // ~45° de apertura máxima
+    const sz = size * zs;
+
+    q.setFromRotationMatrix(f.head.matrixWorld); org.set(0, 0, -0.18).applyMatrix4(f.head.matrixWorld);
+    const total = pls.reduce((a, p) => a + p.length, 0), keep = Math.max(2, Math.floor(total * frac));
+    let cnt = 0, gi = 0;
+    for (const pl of pls) {
+      let prev = null;
+      for (let j = 0; j < pl.length; j++, cnt++) {
+        if (cnt >= keep) break;
+        let [x, y] = pl[j];
+        if (wAmp) y += wAmp * Math.sin(x * wFreq * Math.PI + T * 3);
+        let x1 = x * Math.cos(aZ) - y * Math.sin(aZ), y1 = x * Math.sin(aZ) + y * Math.cos(aZ);
+        x1 *= Math.cos(aY); y1 *= Math.cos(aX);
+        x1 = x1 * sz + offX * 0.6; y1 = y1 * sz + offY * 0.6;
+        dir.set(x1 * spread, y1 * spread, -1).normalize().applyQuaternion(q);
+        const h = hit(org, dir, W);
+        // color por punto
+        let c = col;
+        if (crot > 0) { const ii = Math.floor(T * (0.5 + (crot & 127) / 127 * 6)) * (crot >= 128 ? -1 : 1); c = PAL[((ii % 7) + 7) % 7]; }
+        if (gr > 0) c = gr < 128 ? hsv(cnt / total + T * 0.1) : PAL[Math.floor(cnt / 12) % 3];
+        const bi = dim * haze * 0.55, pi = dim * 1.0;
+        if (j % 2 === 0) pushSeg(org.x, org.y, org.z, h[0], h[1], h[2], c.map(v => v * bi), c.map(v => v * bi * 0.25));
+        if (prev && h[3] && prev[3]) pushSeg(prev[0], prev[1], prev[2], h[0], h[1], h[2], c.map(v => v * pi), c.map(v => v * pi));
+        prev = h;
+      }
+      gi++;
+    }
+  });
+  const b = $("#badge"); b.style.display = macroOn ? "block" : "none"; b.textContent = "Macro auto/sonido del aparato: no se simula";
+  lgeo.attributes.position.needsUpdate = true; lgeo.attributes.color.needsUpdate = true; lgeo.setDrawRange(0, nv);
+}
+
+/* ================= UI ================= */
+function buildChannels() {
+  const box = $("#chs"); box.innerHTML = ""; box.classList.remove("muted");
+  const chs = PROF.modes[MODE]; $("#chn").textContent = `· ${chs.length}`;
+  chs.forEach((c, i) => {
+    const d = document.createElement("div"); d.className = "ch";
+    d.innerHTML = `<div class="nm" title="${c.name}"><b>${i + 1}</b>${c.name}</div><input type="number" min="0" max="255" value="${VALS[i]}"><input type="range" min="0" max="255" value="${VALS[i]}" aria-label="${c.name}">` +
+      (c.presets.length > 1 ? `<select aria-label="Presets de ${c.name}"><option value="">— preset —</option>${c.presets.map((p, k) => `<option value="${k}">${p.a}–${p.b} · ${p.name}</option>`).join("")}</select>` : "");
+    const [num, rng, sel] = [d.children[1], d.children[2], d.children[3]];
+    const set = v => { v = Math.max(0, Math.min(255, v | 0)); VALS[i] = v; num.value = v; rng.value = v; if (sel) { const k = c.presets.findIndex(p => v >= p.a && v <= p.b); sel.value = k < 0 ? "" : k; } deckSync(i, v); save(); };
+    num.oninput = () => set(+num.value); rng.oninput = () => set(+rng.value);
+    if (sel) { sel.onchange = () => { if (sel.value !== "") { const p = c.presets[+sel.value]; set(p.def >= p.a && p.def <= p.b ? p.def : p.a); } }; set(VALS[i]); }
+    c.ui = { num, rng, sel }; c.set = set;
+    box.appendChild(d);
+  });
+  buildDeck(); setLiveUI(); patchInfo();
+}
+
+/* ===== Panel tipo consola ===== */
+function thumb(cv, id, col) {
+  const g = cv.getContext("2d"), W = cv.width; g.clearRect(0, 0, W, W);
+  g.strokeStyle = col; g.lineWidth = 1.6; g.shadowColor = col; g.shadowBlur = 4;
+  for (const pl of shape(id)) { g.beginPath(); pl.forEach(([x, y], k) => { const X = W / 2 + x * W * 0.4, Y = W / 2 - y * W * 0.4; k ? g.lineTo(X, Y) : g.moveTo(X, Y); }); if (pl.length === 2 && Math.hypot(pl[0][0] - pl[1][0], pl[0][1] - pl[1][1]) < 0.1) { g.lineWidth = 3; } g.stroke(); g.lineWidth = 1.6; }
+}
+let deckGrp = -1;
+function patThumbs() {
+  const R = PROF.roles, chs = PROF.modes[MODE]; if (R.pattern === undefined) return;
+  const grp = R.patGroup !== undefined ? VALS[R.patGroup] >> 4 : 0; deckGrp = grp;
+  const col = R.color !== undefined ? "#" + colorFor(chs[R.color], VALS[R.color]).map(x => Math.round(40 + x * 215).toString(16).padStart(2, "0")).join("") : "#3ddc84";
+  document.querySelectorAll("#deck .pr.pat canvas").forEach(cv => thumb(cv, ((+cv.dataset.id) + grp * 8) % 128, col));
+}
+function buildDeck() {
+  const d = $("#deck"), chs = PROF.modes[MODE], R = PROF.roles; d.innerHTML = "";
+  if (R.pan !== undefined && R.tilt !== undefined) {
+    const c = document.createElement("div"); c.className = "dcol";
+    c.innerHTML = `<div class="hd">X/Y · Pan / Tilt</div><div class="bd"><div class="xy" id="xy"><i></i></div></div>`; d.appendChild(c);
+    const pad = c.querySelector(".xy"), mv = e => { const r = pad.getBoundingClientRect(); const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); chs[R.pan].set(Math.round(x * 255)); chs[R.tilt].set(Math.round((1 - y) * 255)); };
+    pad.onpointerdown = e => { if (LIVE_ON) return; pad.setPointerCapture(e.pointerId); mv(e); pad.onpointermove = mv; };
+    pad.onpointerup = () => pad.onpointermove = null;
+  }
+  chs.forEach((c, i) => {
+    if (c.lsb) return;                                   // los finos van con su canal
+    const isPat = i === R.pattern, isCol = c.presets.some(p => p.color !== null && p.color !== undefined) || i === R.color;
+    const many = c.presets.length > 1;
+    const col = document.createElement("div"); col.className = "dcol";
+    const isGrp = i === R.patGroup, cls = isPat ? "pat" : isGrp ? "pat grp" : isCol ? "" : "txt", n = c.presets.length;
+    const cols = isPat ? 4 : isCol ? Math.min(4, Math.ceil(n / 8)) : 1;
+    col.innerHTML = `<div class="hd" title="${c.name}"><b>#${i + 1}</b>${c.name}</div><div class="bd">${many ? `<div class="pr ${cls}" style="grid-template-columns:repeat(${cols},auto)">${c.presets.map((p, k) => {
+      const v = p.def >= p.a && p.def <= p.b ? p.def : p.a, t = `${p.name} (${p.a}-${p.b})`;
+      if (isPat) { const ico = k % 30 + 1; return `<button data-v="${v}" style="grid-row:${14 - k % 14};grid-column:${Math.floor(k / 14) + 1}" title="Botón ${ico} de PRO DMX (columna ${Math.floor(k / 14) + 1}) · figura ${k + 1} de ${n} · DMX ${p.a}-${p.b}"><canvas width="34" height="34" data-id="${(p.a >> 1) % 128}"></canvas><b>${ico}</b><small>DMX ${p.a}</small></button>`; }
+      if (isCol) { const rgb = p.color !== null && p.color !== undefined ? cref(p.color) : PAL[k % PAL.length]; return `<button data-v="${v}" title="${t}" style="background:rgb(${rgb.map(x => x * 255 | 0)})"></button>`; }
+      if (isGrp) return `<button data-v="${v}" style="grid-row:${14 - k % 14};grid-column:${Math.floor(k / 14) + 1}" title="Grupo ${k + 1} · DMX ${p.a}-${p.b}"><b>${k + 1}</b><small>DMX ${p.a}</small></button>`;
+      return `<button data-v="${v}" title="${t}">${p.name.replace(/</g, "&lt;")}</button>`; }).join("")}</div>` : ""}
+      <div class="fd"><input type="range" min="0" max="255" value="${VALS[i]}" aria-label="${c.name}"><input type="number" min="0" max="255" value="${VALS[i]}"></div></div>`;
+    d.appendChild(col);
+    c.pui = { col, rng: col.querySelector(".fd input[type=range]"), num: col.querySelector(".fd input[type=number]"), btns: [...col.querySelectorAll(".pr button")] };
+    c.pui.rng.oninput = () => c.set(+c.pui.rng.value); c.pui.num.oninput = () => c.set(+c.pui.num.value);
+    c.pui.btns.forEach(b => b.onclick = () => !LIVE_ON && c.set(+b.dataset.v));
+  });
+  patThumbs(); chs.forEach((c, i) => deckSync(i, VALS[i]));
+  requestAnimationFrame(() => d.querySelectorAll(".pr.pat").forEach(p => p.scrollTop = p.scrollHeight));   // el 1 queda abajo, como en PRO DMX
+}
+function deckSync(i, v) {
+  if (!PROF) return; const chs = PROF.modes[MODE], c = chs[i], R = PROF.roles; if (!c) return;
+  if (c.pui) { c.pui.rng.value = v; c.pui.num.value = v; c.pui.rng.disabled = c.pui.num.disabled = LIVE_ON;
+    const k = c.presets.findIndex(p => v >= p.a && v <= p.b); c.pui.btns.forEach((b, j) => b.classList.toggle("on", j === k)); }
+  if ((i === R.patGroup && (v >> 4) !== deckGrp) || i === R.color) patThumbs();
+  if (i === R.pan || i === R.tilt) { const dot = document.querySelector("#xy i"); if (dot) { const pv = +(chs[R.pan].pui ? chs[R.pan].pui.num.value : VALS[R.pan]), tv = +(chs[R.tilt].pui ? chs[R.tilt].pui.num.value : VALS[R.tilt]); dot.style.left = (pv / 255 * 100) + "%"; dot.style.top = ((1 - tv / 255) * 100) + "%"; } }
+}
+$("#deckbar").onclick = () => { const d = $("#deck"), m = d.classList.toggle("min"); $("#deckbar").textContent = m ? "Mostrar panel" : "Ocultar panel"; resize(); };
+function defaults() {
+  const chs = PROF.modes[MODE], R = PROF.roles; VALS.fill(0);
+  ["pan", "tilt"].forEach(k => { if (R[k] !== undefined) VALS[R[k]] = 128; });
+  ["posH", "posV"].forEach(k => { if (R[k] !== undefined) VALS[R[k]] = 128; });
+  if (R.dim !== undefined) VALS[R.dim] = 255;
+  if (R.size !== undefined) VALS[R.size] = 140;
+  if (R.zoom !== undefined) VALS[R.zoom] = 90;
+  if (R.color !== undefined) { const p = chs[R.color].presets.find(p => p.color === 65280) || chs[R.color].presets[1]; if (p) VALS[R.color] = p.def; }
+  if (R.pattern !== undefined) VALS[R.pattern] = 0;
+}
+function useProfile(prof, xmlText, keepVals) {
+  PROF = prof; MODE = 0;
+  $("#mode").innerHTML = prof.modes.map((m, i) => `<option value="${i}">${m.length} canales</option>`).join("");
+  PROF.roles = roles(prof.modes[0]);
+  if (!keepVals) defaults();
+  $("#dropt").textContent = prof.name;
+  if (xmlText) try { localStorage.setItem("sim-prof", xmlText); } catch (e) {}
+  buildChannels(); layout();
+}
+$("#mode").onchange = () => { MODE = +$("#mode").value; PROF.roles = roles(PROF.modes[MODE]); defaults(); buildChannels(); };
+async function loadFile(file) {
+  try {
+    const r = await readCp1(await file.arrayBuffer()); useProfile(r.prof, r.txt);
+  } catch (e) { $("#dropt").textContent = "No se pudo leer: " + e.message; }
+}
+$("#file").onchange = e => e.target.files[0] && loadFile(e.target.files[0]);
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("on"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("on"); }));
+drop.addEventListener("drop", e => e.dataTransfer.files[0] && loadFile(e.dataTransfer.files[0]));
+document.addEventListener("dragover", e => e.preventDefault()); document.addEventListener("drop", e => e.preventDefault());
+
+["#qty", "#gap", "#hgt", "#wall"].forEach(s => $(s).oninput = () => { layout(); save(); patchInfo(); });
+["#addr", "#haze", "#bloom"].forEach(s => $(s).oninput = () => { save(); patchInfo(); });
+$("#uniV").oninput = () => { $("#uni").value = Math.max(0, (+$("#uniV").value || 1) - 1); save(); };
+function patchInfo() { if (!PROF) return; const n = PROF.modes[MODE].length, a = +$("#addr").value || 1, q = +$("#qty").value || 1;
+  $("#patchinfo").textContent = "Direcciones: " + Array.from({ length: q }, (_, i) => a + i * n).join(", ") + ` (${n} canales cada una)`; }
+
+function save() { try { localStorage.setItem("sim-set", JSON.stringify({ vals: [...VALS], ...Object.fromEntries(["qty", "addr", "uni", "gap", "haze", "bloom", "wall", "hgt"].map(k => [k, $("#" + k).value])) })); } catch (e) {} }
+function restore() {
+  try { const s = JSON.parse(localStorage.getItem("sim-set") || "null"); if (s) { ["qty", "addr", "uni", "gap", "haze", "bloom", "wall", "hgt"].forEach(k => s[k] != null && ($("#" + k).value = s[k])); if (s.vals) VALS.set(s.vals.slice(0, 512)); } } catch (e) {}
+  $("#uniV").value = (+$("#uni").value || 0) + 1;
+  const x = localStorage.getItem("sim-prof"); if (x) try { useProfile(parseXml(x), null, true); return; } catch (e) {}
+  const def = document.getElementById("defprof");   // perfil incluido en la versión de un solo archivo
+  if (def) try { const t = new TextDecoder().decode(Uint8Array.from(atob(def.textContent.trim()), c => c.charCodeAt(0))); useProfile(parseXml(t), null); return; } catch (e) {}
+  // perfil de ejemplo que viene con la página
+  fetch("perfiles/Sauron%2010_29Ch.cp1").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(readCp1).then(r => { if (!PROF) { useProfile(r.prof, null); layout(); } }).catch(() => {});
+}
+
+/* ================= CONEXIÓN CON EL PUENTE ================= */
+// En la PC del puente la página se sirve desde él mismo; publicada (GitHub Pages) o como archivo, se conecta a localhost.
+const BRIDGE = (location.port === "8770" && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) ? "" : "http://localhost:8770";
+const REPO = "https://github.com/Hvrdscor3/simulador-laser";
+$("#zip").href = REPO + "/archive/refs/heads/main.zip";
+const LIVE_U = {}; let es = null, lastPkt = 0, lastSrc = "", BR = null, brT = 0;
+function connect() {
+  if (es) return;
+  try { es = new EventSource(BRIDGE + "/dmx"); } catch (e) { return; }
+  es.onmessage = e => { const m = JSON.parse(e.data); for (const u in m.u) LIVE_U[u] = Uint8Array.from(atob(m.u[u]), c => c.charCodeAt(0)); lastPkt = performance.now(); lastSrc = m.proto; };
+  es.addEventListener("stat", e => { BR = JSON.parse(e.data); brT = performance.now(); });
+  es.onerror = () => { if (es.readyState === 2) { es = null; setTimeout(connect, 3000); } };
+}
+const bridgeUp = () => BR && performance.now() - brT < 3500;
+const fresh = () => performance.now() - lastPkt < 1500;
+function setLiveUI() {
+  ["Auto", "Live", "Man"].forEach(k => $("#src" + k).setAttribute("aria-pressed", SRC === k.toLowerCase().replace("man", "manual")));
+  if (PROF) PROF.modes[MODE].forEach((c, i) => { c.ui && [c.ui.num, c.ui.rng, c.ui.sel].forEach(e => e && (e.disabled = LIVE_ON)); if (c.pui) { c.pui.rng.disabled = c.pui.num.disabled = LIVE_ON; } });
+}
+const setSrc = v => { SRC = v; localStorage.setItem("sim-src", v); tick(); setLiveUI(); };
+$("#srcAuto").onclick = () => setSrc("auto"); $("#srcLive").onclick = () => setSrc("live"); $("#srcMan").onclick = () => setSrc("manual");
+
+function tick() {
+  const u = +$("#uni").value || 0, got = fresh(), hasU = got && LIVE_U[u];
+  const was = LIVE_ON; LIVE_ON = SRC === "live" || (SRC === "auto" && !!hasU);
+  if (was !== LIVE_ON) setLiveUI();
+  // píldora y estado
+  const pill = $("#pill"), pt = pill.querySelector("span"), st = $("#st");
+  const pro = BR && BR.pro && BR.pro.live;
+  if (!bridgeUp()) { pill.className = "pill"; pt.textContent = "Puente apagado"; }
+  else if (hasU) { pill.className = "pill ok"; pt.textContent = `${pro ? "PRO DMX" : lastSrc} en vivo · U${u + 1}`; }
+  else if (got) { pill.className = "pill warn"; pt.textContent = `Llega señal, pero no en el universo ${u + 1}`; }
+  else { pill.className = "pill warn"; pt.textContent = "Puente listo · sin señal"; }
+  if (LIVE_ON && hasU) { st.className = "st ok"; st.textContent = `Recibiendo ${lastSrc} · universo ${u + 1}`; }
+  else if (LIVE_ON) { st.className = "st warn"; st.textContent = bridgeUp() ? (got ? `Llega señal en los universos ${Object.keys(LIVE_U).map(x => +x + 1).join(", ")}, no en el ${u + 1}.` : "Esperando señal de PRO DMX…") : "El puente está apagado."; }
+  else { st.className = "st"; st.textContent = SRC === "manual" ? "Modo manual: usando los faders." : "Sin señal en vivo: usando los faders."; }
+  if (LIVE_ON && hasU && PROF) PROF.modes[MODE].forEach((c, i) => { const v = LIVE_U[u][(+$("#addr").value || 1) - 1 + i] || 0; if (c.ui) { c.ui.num.value = v; c.ui.rng.value = v; } deckSync(i, v); });
+  // guía
+  const s1 = bridgeUp(), s2 = s1 && got, s3 = s2 && !!hasU;
+  const mark = (id, ok, cur) => $(id).className = "stp" + (ok ? " ok" : cur ? " cur" : "");
+  mark("#g1", s1, !s1); mark("#g2", s2, s1 && !s2); mark("#g3", s3, s2 && !s3);
+  $("#g1x").textContent = s1 ? "Puente conectado." : (location.protocol === "https:" ? "Si el navegador pregunta por acceso a la red local, permítelo." : "");
+  $("#g2x").textContent = s2 ? `Llega ${lastSrc}.` : "";
+  $("#g3x").textContent = s3 ? `Recibiendo el universo ${u + 1}. Revisa que las cabezas y la dirección coincidan con PRO DMX.` : "Pon cuántas cabezas hay y la dirección de la primera, igual que en PRO DMX.";
+}
+const guide = $("#guide");
+const openGuide = () => guide.classList.add("on"), closeGuide = () => guide.classList.remove("on");
+$("#pill").onclick = openGuide; $("#guideBtn").onclick = openGuide; $("#gclose").onclick = closeGuide;
+guide.onclick = e => { if (e.target === guide) closeGuide(); };
+addEventListener("keydown", e => { if (e.key === "Escape") closeGuide(); });
+$("#gauto").checked = localStorage.getItem("sim-guide") !== "0";
+$("#gauto").onchange = () => localStorage.setItem("sim-guide", $("#gauto").checked ? "1" : "0");
+connect(); setInterval(tick, 250);
+setTimeout(() => { if ($("#gauto").checked && !bridgeUp()) openGuide(); }, 2500);
+
+/* ================= LOOP ================= */
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); composer.setSize(w, h); bloom.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener("resize", resize); new ResizeObserver(() => resize()).observe(view);
+let lt = performance.now(), fps = 0, fc = 0, ft = 0;
+function loop(now) {
+  const dt = Math.min(0.05, (now - lt) / 1000); lt = now;
+  bloom.strength = $("#bloom").value / 100;
+  step(dt); orbit.update(); composer.render();
+  fc++; ft += dt; if (ft > 0.5) { fps = Math.round(fc / ft); fc = 0; ft = 0; $("#hud").textContent = `${PROF ? PROF.name + " · " : ""}${FX.length} cabeza(s) · ${fps} fps · ${nv / 2} líneas · arrastra para girar, rueda para zoom`; }
+  requestAnimationFrame(loop);
+}
+layout(); restore(); resize(); requestAnimationFrame(loop);
+window.__sim = { get PROF() { return PROF; }, VALS, step };
+</script>
+</body>
+</html>
