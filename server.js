@@ -81,26 +81,41 @@ art.on("error", e => console.log("Art-Net:", e.message));
 art.bind(6454, () => { artOk = true; try { art.setBroadcast(true); } catch (e) {} console.log("Nodo Art-Net virtual \"" + NODE.short + "\" escuchando en UDP 6454"); });
 
 // ===== Enlace con PRO DMX por su "Servidor 3D" (no necesita universos Art-Net) =====
-// PRO DMX escucha en 127.0.0.1:8021. El visor saluda con [0x01] desde el puerto 8022 y PRO DMX
-// responde con tramas [0x06][universo][512 valores + 0x20] a 40 Hz mientras su modo 3D está activo.
+// PRO DMX escucha en 127.0.0.1:8021 y manda al puerto 8022 tramas [0x06][universo][512 valores + 0x20] a 40 Hz.
 const cp = require("child_process");
-const pro3d = dgram.createSocket({ type: "udp4", reuseAddr: true });
+let pro3d = null;
 let pro = { ok: false, t: 0, frames: 0, killed: 0, tick: 0 };
-pro3d.on("message", m => {
-  if (m[0] !== 6 || m.length < 3) return;
-  const uni = m[1], data = Buffer.alloc(512);
-  for (let i = 0; i < 512 && i + 2 < m.length; i++) data[i] = (m[i + 2] - 0x20) & 0xff;
-  pro.t = Date.now(); pro.frames++; store(uni, data, "PRO DMX", "PRO DMX (servidor 3D)");
+// El visor 3D original ocupa el mismo puerto y se quedaría con los datos: lo cerramos para tomar su lugar
+const killViewer = cb => cp.exec("powershell -NoProfile -Command \"Get-Process -Name 3D -EA SilentlyContinue | Where-Object { $_.Path -like '*DMX*' -or $_.Path -like '*Sunstar*' } | Stop-Process -Force -PassThru | ForEach-Object Id\"", (e, out) => {
+  if (out && out.trim()) { pro.killed++; console.log("Cerré el visor 3D de PRO DMX para recibir sus datos"); }
+  cb && cb();
 });
-pro3d.on("error", e => console.log("Enlace PRO DMX:", e.message));
-pro3d.bind(8022, () => { pro.ok = true; console.log("Enlace con el servidor 3D de PRO DMX en UDP 8022"); });
+// Saludo completo (capturado del visor original): [01] → PRO responde tipo 2 → [08] pide el patch →
+// PRO manda el patch en trozos tipo 5 (el último lleva 0x80 en el byte 1) → [07] listo → tramas tipo 6.
+const proSay = b => { try { pro.ok && pro3d.send(Buffer.from([b]), 8021, "127.0.0.1"); } catch (e) {} };
+function openPro() {
+  pro3d = dgram.createSocket({ type: "udp4", reuseAddr: true });
+  pro3d.on("message", m => {
+    if (m[0] === 2) return proSay(8);
+    if (m[0] === 5) { if (m[1] & 0x80) proSay(7); return; }
+    if (m[0] !== 6 || m.length < 3) return;
+    const uni = m[1], data = Buffer.alloc(512);
+    for (let i = 0; i < 512 && i + 2 < m.length; i++) data[i] = (m[i + 2] - 0x20) & 0xff;
+    pro.t = Date.now(); pro.frames++; store(uni, data, "PRO DMX", "PRO DMX (servidor 3D)");
+  });
+  pro3d.on("error", e => {
+    if (pro.ok) return console.log("Enlace PRO DMX:", e.message);
+    console.log("El puerto 8022 está ocupado (visor 3D abierto). Lo cierro y reintento…");
+    try { pro3d.close(); } catch (x) {}
+    killViewer(() => setTimeout(openPro, 1500));
+  });
+  pro3d.bind(8022, () => { pro.ok = true; console.log("Enlace con el servidor 3D de PRO DMX en UDP 8022"); proSay(1); });
+}
+openPro();
 setInterval(() => {
   if (!pro.ok || Date.now() - pro.t < 2500) return;
-  // El visor 3D original ocupa el mismo puerto y se quedaría con los datos: lo cerramos para tomar su lugar
-  if (++pro.tick % 3 === 0) cp.exec("powershell -NoProfile -Command \"Get-Process -Name 3D -EA SilentlyContinue | Where-Object { $_.Path -like '*DMX*' -or $_.Path -like '*Sunstar*' } | Stop-Process -Force -PassThru | ForEach-Object Id\"", (e, out) => {
-    if (out && out.trim()) { pro.killed++; console.log("Cerré el visor 3D de PRO DMX para recibir sus datos"); }
-  });
-  try { pro3d.send(Buffer.from([1]), 8021, "127.0.0.1"); } catch (e) {}
+  if (++pro.tick % 3 === 0) killViewer();
+  proSay(1);
 }, 2000);
 
 // sACN (E1.31), universos 1-16 por multicast; universo sACN n = Art-Net n-1
