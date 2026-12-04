@@ -588,6 +588,8 @@ const BRIDGE = (location.port === "8770" && /^(localhost|127\.0\.0\.1)$/.test(lo
 const REPO = "https://github.com/Hvrdscor3/simulador-laser";
 $("#zip").href = REPO + "/archive/refs/heads/main.zip";
 const LIVE_U = {}; let es = null, lastPkt = 0, lastSrc = "", BR = null, brT = 0;
+// Chrome pide permiso de red local con fetch (EventSource solo no siempre lo dispara).
+function probe() { if (BRIDGE && !bridgeUp()) fetch(BRIDGE + "/status", { cache: "no-store", targetAddressSpace: "loopback" }).then(r => r.ok && !es && connect()).catch(() => {}); }
 function connect() {
   if (es) return;
   try { es = new EventSource(BRIDGE + "/dmx"); } catch (e) { return; }
@@ -623,7 +625,8 @@ function tick() {
   const s1 = bridgeUp(), s2 = s1 && got, s3 = s2 && !!hasU;
   const mark = (id, ok, cur) => $(id).className = "stp" + (ok ? " ok" : cur ? " cur" : "");
   mark("#g1", s1, !s1); mark("#g2", s2, s1 && !s2); mark("#g3", s3, s2 && !s3);
-  $("#g1x").textContent = s1 ? "Puente conectado." : (location.protocol === "https:" ? "Si el navegador pregunta por acceso a la red local, permítelo." : "");
+  const g1h = s1 ? "Puente conectado." : (BRIDGE ? `Si el navegador pregunta por acceso a la red local, permítelo. ¿Ya está abierta la ventana del puente y sigue en rojo? Tu navegador bloquea la conexión: <a href="http://localhost:8770" target="_blank" rel="noopener">abre la versión local</a>.` : "");
+  if ($("#g1x").innerHTML !== g1h) $("#g1x").innerHTML = g1h;
   $("#g2x").textContent = s2 ? `Llega ${lastSrc}.` : "";
   $("#g3x").textContent = s3 ? `Recibiendo el universo ${u + 1}. Revisa que las cabezas y la dirección coincidan con PRO DMX.` : "Pon cuántas cabezas hay y la dirección de la primera, igual que en PRO DMX.";
 }
@@ -634,7 +637,7 @@ guide.onclick = e => { if (e.target === guide) closeGuide(); };
 addEventListener("keydown", e => { if (e.key === "Escape") closeGuide(); });
 $("#gauto").checked = localStorage.getItem("sim-guide") !== "0";
 $("#gauto").onchange = () => localStorage.setItem("sim-guide", $("#gauto").checked ? "1" : "0");
-connect(); setInterval(tick, 250);
+probe(); connect(); setInterval(tick, 250); setInterval(probe, 5000);
 setTimeout(() => { if ($("#gauto").checked && !bridgeUp()) openGuide(); }, 2500);
 
 /* ================= LOOP ================= */
