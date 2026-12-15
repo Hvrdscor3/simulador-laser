@@ -353,6 +353,17 @@ function pushSeg(ax, ay, az, bx, by, bz, ca, cb) {
   lpos.set([ax, ay, az, bx, by, bz], nv * 3); lcol.set([...ca, ...cb], nv * 3); nv += 2;
 }
 
+// Show automático aproximado: el láser real tiene su propio programa interno (no documentado)
+const rnd = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function autoScene(sound, fi) {
+  const st = sound ? Math.floor(T * 2.2) : Math.floor(T / 2.5), r = i => rnd(st * 13 + i);
+  const sc = { pattern: Math.floor(r(1) * 128) * 2, patGroup: 0, color: Math.floor(r(2) * 256), size: 110 + Math.floor(r(3) * 145),
+    rotZ: r(4) < 0.6 ? 140 + Math.floor(r(5) * 115) : Math.floor(r(5) * 127), rotY: r(6) < 0.25 ? 150 + Math.floor(r(7) * 100) : 0, rotX: r(8) < 0.2 ? 150 + Math.floor(r(9) * 100) : 0,
+    moveH: r(10) < 0.4 ? 140 + Math.floor(r(11) * 110) : 0, moveV: r(12) < 0.3 ? 140 + Math.floor(r(13) * 110) : 0,
+    wave: r(14) < 0.2 ? Math.floor(r(15) * 255) : 0, draw: r(16) < 0.15 ? 180 : 0, grad: r(17) < 0.15 ? 60 : 0, zoom: r(18) < 0.25 ? 135 + Math.floor(r(19) * 50) : 100, posH: 128, posV: 128 };
+  if (sound) sc.size = Math.max(60, sc.size - Math.floor(((T * 2.2) % 1) * 80));   // pulso al ritmo
+  return sc;
+}
 function step(dt) {
   T += dt; nv = 0;
   if (!PROF) { lgeo.setDrawRange(0, 0); return; }
@@ -364,7 +375,10 @@ function step(dt) {
   FX.forEach((f, fi) => {
     const base = addr0 + fi * chs.length;
     LIVE = LIVE_ON ? (uniBuf || new Uint8Array(512)) : null;
-    const V = (k, d) => chVal(base, R, k, d);
+    const V0 = (k, d) => chVal(base, R, k, d);
+    // Macro del aparato (Auto #1 27–127, Sound 128–255): el simulador genera su propio show interno
+    const mc = R.macro !== undefined ? V0("macro", 0) : 0, AUTO = mc > 26 ? autoScene(mc >= 128, fi) : null;
+    const V = (k, d) => AUTO && k in AUTO ? AUTO[k] : V0(k, d);
     // pan / tilt con fino y suavizado por "Speed"
     const p16 = (V("pan", 128) * 256 + V("panF", 0)) / 65535, t16 = (V("tilt", 128) * 256 + V("tiltF", 0)) / 65535;
     const tau = 0.04 + V("ptSpeed", 0) / 255 * 1.6, k = 1 - Math.exp(-dt / tau);
@@ -459,7 +473,7 @@ function step(dt) {
       gi++;
     }
   });
-  const b = $("#badge"); b.style.display = macroOn ? "block" : "none"; b.textContent = "Macro auto/sonido del aparato: no se simula";
+  const b = $("#badge"); b.style.display = macroOn ? "block" : "none"; b.textContent = "Macro del aparato activo: show automático simulado (aproximado)";
   lgeo.attributes.position.needsUpdate = true; lgeo.attributes.color.needsUpdate = true; lgeo.setDrawRange(0, nv);
 }
 
